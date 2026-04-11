@@ -12,6 +12,9 @@ app.use(cors());
 app.use(express.json());
 
 app.get('/', (req, res) => {
+    const proto = req.headers['x-forwarded-proto'] || 'https';
+    const host = req.headers['x-forwarded-host'] || req.get('host');
+    const baseUrl = `${proto}://${host}`;
     res.send(`
 <!DOCTYPE html>
 <html>
@@ -24,29 +27,48 @@ app.get('/', (req, res) => {
     a { color: #0ff; }
     .label { color: #aaa; }
     pre { color: #0f0; white-space: pre-wrap; word-break: break-all; }
+    .url { color: #ff0; font-weight: bold; }
   </style>
 </head>
 <body>
   <h1>NSE Bridge Server</h1>
   <div class="box">
-    <p><span class="label">Status:</span> Running</p>
+    <p><span class="label">Status:</span> <span style="color:#0f0">Running ✓</span></p>
     <p><span class="label">Messages received:</span> ${receivedCount}</p>
     <p><span class="label">Last received:</span> ${lastReceivedAt || 'Nothing yet'}</p>
+    <p><span class="label">Your base URL:</span> <span class="url">${baseUrl}</span></p>
   </div>
   <div class="box">
     <p><b>Endpoints:</b></p>
+    <p><a href="/ping">GET /ping</a> — Quick connectivity test</p>
     <p><a href="/health">GET /health</a> — Server health check</p>
     <p><a href="/data">GET /data</a> — View last data received from Tampermonkey</p>
     <p>POST /receive — Receive data from Tampermonkey script</p>
     <p>POST /forward — Forward data to a Cloudflare Worker</p>
   </div>
   <div class="box">
-    <p><b>Tampermonkey POST example:</b></p>
-    <pre>fetch('${req.protocol}://${req.get('host')}/receive', {
-  method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
-  body: JSON.stringify({ data: optionChainData })
+    <p><b>Tampermonkey script header (add @connect):</b></p>
+    <pre>// @grant        GM_xmlhttpRequest
+// @connect      ${host}</pre>
+  </div>
+  <div class="box">
+    <p><b>Tampermonkey POST example (use this exact URL):</b></p>
+    <pre>GM_xmlhttpRequest({
+  method: "POST",
+  url: "${baseUrl}/receive",
+  headers: { "Content-Type": "application/json" },
+  data: JSON.stringify({ timestamp: new Date().toISOString(), data: payload }),
+  onload: (res) => console.log("Sent!", res.responseText),
+  onerror: (err) => console.error("Failed", err)
 });</pre>
+  </div>
+  <div class="box">
+    <p><b>Quick browser console test (paste on NSE page):</b></p>
+    <pre>fetch("${baseUrl}/receive", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ test: "hello", time: new Date().toISOString() })
+}).then(r => r.json()).then(console.log);</pre>
   </div>
 </body>
 </html>
