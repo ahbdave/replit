@@ -1,0 +1,101 @@
+// ==UserScript==
+// @name         NSE ATM Full Column Extractor
+// @namespace    http://tampermonkey.net/
+// @version      1.5
+// @description  Captures all 23 columns for 11 rows around ATM
+// @author       Gemini
+// @match        https://www.nseindia.com/option-chain*
+// @grant        GM_xmlhttpRequest
+// ==/UserScript==
+
+(function() {
+    'use strict';
+
+    // Bridge is internal to the container
+    const REPLIT_RECEIVE_URL = 'http://localhost:8080/receive';
+
+    function extractFullATMData() {
+        const rows = Array.from(document.querySelectorAll('#octable tbody tr'));
+        
+        // Find the ATM row (the one with the yellow strike price cell)
+        let atmIndex = rows.findIndex(row => row.querySelector('.bg-yellow') || row.classList.contains('bg-yellow'));
+        if (atmIndex === -1) atmIndex = Math.floor(rows.length / 2);
+
+        const start = Math.max(0, atmIndex - 5);
+        const end = Math.min(rows.length, atmIndex + 6);
+        const targetRows = rows.slice(start, end);
+
+        return targetRows.map(row => {
+            const cols = Array.from(row.querySelectorAll('td')).map(td => td.innerText.trim().replace(/,/g, ''));
+            
+            if (cols.length < 21) return null;
+
+            return {
+                // CALLS (Left Side)
+                ce_oi: cols[1],
+                ce_chng_oi: cols[2],
+                ce_vol: cols[3],
+                ce_iv: cols[4],
+                ce_ltp: cols[5],
+                ce_chng: cols[6],
+                ce_bid_qty: cols[7],
+                ce_bid: cols[8],
+                ce_ask: cols[9],
+                ce_ask_qty: cols[10],
+
+                // STRIKE (Center)
+                strike: cols[11],
+
+                // PUTS (Right Side)
+                pe_bid_qty: cols[12],
+                pe_bid: cols[13],
+                pe_ask: cols[14],
+                pe_ask_qty: cols[15],
+                pe_chng: cols[16],
+                pe_ltp: cols[17],
+                pe_iv: cols[18],
+                pe_vol: cols[19],
+                pe_chng_oi: cols[20],
+                pe_oi: cols[21]
+            };
+        }).filter(item => item !== null);
+    }
+
+    function sendData() {
+        // First, check if the NSE table is actually loaded
+        if (!document.querySelector('#octable')) {
+            console.log("NSE Table not found. Waiting...");
+            return;
+        }
+
+        const payload = extractFullATMData();
+        
+        if (payload.length > 0) {
+            console.log(`Extracted 11 rows with all columns. Sending to Bridge...`);
+            
+            GM_xmlhttpRequest({
+                method: "POST",
+                url: REPLIT_RECEIVE_URL,
+                headers: { "Content-Type": "application/json" },
+                data: JSON.stringify({ 
+                    timestamp: new Date().toLocaleTimeString(),
+                    data: payload 
+                }),
+                onload: (res) => {
+                    console.log("Data successfully hit the bridge!");
+                },
+                onerror: (err) => {
+                    console.error("Bridge Connection Failed. Is the server running on 8080?");
+                }
+            });
+        }
+    }
+
+    // Run every 45 seconds (NSE refreshes roughly every 1-3 mins anyway)
+    setInterval(sendData, 45000);
+    
+    // Initial delay to let the page settle
+    setTimeout(sendData, 8000); 
+    
+    console.log("NSE Full Column ATM Scraper Active");
+})();
