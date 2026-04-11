@@ -53,6 +53,10 @@ app.get('/', (req, res) => {
   `);
 });
 
+app.get('/ping', (req, res) => {
+    res.json({ pong: true, time: new Date().toISOString() });
+});
+
 app.get('/health', (req, res) => {
     res.json({
         status: 'ok',
