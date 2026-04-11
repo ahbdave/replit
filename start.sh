@@ -16,7 +16,7 @@ export DISPLAY=:99
 sleep 3
 
 # Start VNC server
-x11vnc -display :99 -forever -nopw -rfbport 5900 &
+x11vnc -display :99 -forever -nopw -rfbport 5900 -shared &
 
 # Find noVNC web directory (Nix path)
 NOVNC_WEB=$(dirname $(which novnc 2>/dev/null) 2>/dev/null)/../share/webapps/novnc
