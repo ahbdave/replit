@@ -1,5 +1,5 @@
 entrypoint = "main.sh"
-modules = ["bash", "python-3.11"]
+modules = ["bash", "python-3.11", "nodejs-20"]
 
 [nix]
 channel = "stable-24_05"
@@ -34,6 +34,10 @@ waitForPort = 8080
 
 [workflows.workflow.metadata]
 outputType = "console"
+
+[[ports]]
+localPort = 6800
+externalPort = 80
 
 [[ports]]
 localPort = 8080

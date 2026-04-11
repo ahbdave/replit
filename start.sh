@@ -8,6 +8,9 @@ echo "========================================="
 apt update
 apt install -y firefox-esr xvfb x11vnc novnc websockify
 
+# Create persistent Firefox profile directory
+mkdir -p "$HOME/ff_profile"
+
 # Start virtual display
 Xvfb :99 -screen 0 1280x720x16 &
 export DISPLAY=:99
@@ -24,8 +27,8 @@ if [ ! -d "$NOVNC_WEB" ]; then
     NOVNC_WEB=/usr/share/novnc
 fi
 
-# Start noVNC on port 8080
-websockify --web "$NOVNC_WEB" 8080 localhost:5900 &
+# Start noVNC on port 6800
+websockify --web "$NOVNC_WEB" 6800 localhost:5900 &
 
 # Wait for services
 sleep 5
@@ -33,11 +36,15 @@ sleep 5
 # Start Firefox (software rendering to avoid GPU issues in container)
 export LIBGL_ALWAYS_SOFTWARE=1
 export MOZ_DISABLE_RDP_SANDBOX=1
-firefox-esr --no-remote --new-window https://www.google.com &
+firefox-esr --no-remote --profile "$HOME/ff_profile" --new-window https://www.nseindia.com/option-chain &
+
+# Start the Node.js bridge server on port 8080
+node /home/runner/workspace/server.js &
 
 echo "========================================="
 echo "Firefox is running!"
-echo "Click on the Webview tab to access it"
+echo "VNC access: port 6800 /vnc.html"
+echo "Bridge API: port 8080"
 echo "========================================="
 
 # Keep alive
