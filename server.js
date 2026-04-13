@@ -193,8 +193,53 @@ app.get('/script', (req, res) => {
         '})();'
     ];
 
-    res.setHeader('Content-Type', 'text/plain');
-    res.send(lines.join('\n'));
+    const scriptText = lines.join('\n');
+
+    // If ?raw=1 just return the plain script text
+    if (req.query.raw) {
+        res.setHeader('Content-Type', 'text/plain');
+        return res.send(scriptText);
+    }
+
+    // Otherwise show a nice page with copy button
+    const escaped = scriptText.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    res.send(`<!DOCTYPE html><html><head><title>Tampermonkey Script v2.3</title>
+<style>
+body{font-family:monospace;background:#111;color:#0f0;padding:20px}
+h2{color:#0ff}
+button{background:#0f0;color:#000;border:none;padding:10px 24px;font-size:15px;cursor:pointer;border-radius:4px;margin:4px;font-weight:bold}
+button:hover{background:#0ff}
+pre{background:#1a1a1a;border:1px solid #333;padding:15px;color:#ccc;font-size:11px;overflow:auto;white-space:pre;max-height:60vh}
+.steps{background:#222;border:1px solid #0f0;padding:15px;border-radius:6px;margin:10px 0}
+.steps li{margin:6px 0;color:#0f0}
+</style></head><body>
+<h2>Tampermonkey Script v2.3</h2>
+<div class="steps">
+  <b style="color:#ff0">Steps to install:</b>
+  <ol>
+    <li>Click <b>Copy Script</b> below</li>
+    <li>Open a new tab → go to <b>Tampermonkey icon → Dashboard</b></li>
+    <li>Click your existing NSE script → select <b>all text → paste → Save</b> (Ctrl+S)</li>
+    <li>Go to NSE option chain page — wait <b>8 seconds</b> — check F12 console for <code>[NSE]</code> logs</li>
+  </ol>
+</div>
+<button onclick="copyScript()">Copy Script to Clipboard</button>
+<button onclick="location.href='/debug'">View /debug</button>
+<button onclick="location.href='/data'">View /data</button>
+<span id="msg" style="color:#ff0;margin-left:10px"></span>
+<pre id="code">${escaped}</pre>
+<script>
+function copyScript() {
+  var text = document.getElementById('code').innerText;
+  navigator.clipboard.writeText(text).then(function() {
+    document.getElementById('msg').textContent = 'Copied! Now paste into Tampermonkey.';
+  }).catch(function() {
+    document.getElementById('code').select && document.getElementById('code').select();
+    document.getElementById('msg').textContent = 'Select all in the box above and copy manually (Ctrl+A, Ctrl+C)';
+  });
+}
+</script>
+</body></html>`);
 });
 
 // ── Standard endpoints ───────────────────────────────────────────────────────
