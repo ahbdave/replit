@@ -75,6 +75,121 @@ app.get('/', (req, res) => {
   `);
 });
 
+app.get('/script', (req, res) => {
+    const script = `// ==UserScript==
+// @name         NSE ATM Option Chain Scraper
+// @namespace    http://tampermonkey.net/
+// @version      2.0
+// @description  Extracts ATM option chain data and sends to local bridge server
+// @match        https://www.nseindia.com/option-chain*
+// @grant        GM_xmlhttpRequest
+// @connect      localhost
+// ==/UserScript==
+
+(function() {
+    'use strict';
+
+    // localhost works because this script runs inside the Replit Firefox
+    const BRIDGE_URL = 'http://localhost:8080/receive';
+
+    function findTable() {
+        // Try multiple selectors NSE might use
+        return document.querySelector('#octable') ||
+               document.querySelector('table.oclist') ||
+               document.querySelector('.oc-table-wrap table') ||
+               document.querySelector('[class*="option-chain"] table') ||
+               null;
+    }
+
+    function extractData() {
+        const table = findTable();
+
+        if (!table) {
+            console.log('[NSE Scraper] Table not found yet. Selectors tried: #octable, table.oclist, .oc-table-wrap table');
+            return [];
+        }
+
+        const rows = Array.from(table.querySelectorAll('tbody tr'));
+        console.log('[NSE Scraper] Found table with', rows.length, 'rows');
+
+        if (rows.length === 0) {
+            console.log('[NSE Scraper] Table found but has no rows - market may be closed or data still loading');
+            return [];
+        }
+
+        // Find ATM row - try multiple approaches
+        let atmIndex = rows.findIndex(row =>
+            row.querySelector('.bg-yellow') ||
+            row.querySelector('[class*="atm"]') ||
+            row.classList.contains('bg-yellow') ||
+            row.classList.contains('atm-row') ||
+            row.style.background === 'yellow' ||
+            row.style.backgroundColor === 'yellow'
+        );
+
+        if (atmIndex === -1) {
+            console.log('[NSE Scraper] No ATM highlight found, using middle row as fallback');
+            atmIndex = Math.floor(rows.length / 2);
+        } else {
+            console.log('[NSE Scraper] ATM row found at index', atmIndex);
+        }
+
+        const start = Math.max(0, atmIndex - 5);
+        const end   = Math.min(rows.length, atmIndex + 6);
+        const targetRows = rows.slice(start, end);
+
+        const extracted = targetRows.map(row => {
+            const cols = Array.from(row.querySelectorAll('td')).map(td => td.innerText.trim().replace(/,/g, ''));
+            if (cols.length < 21) return null;
+            return {
+                ce_oi: cols[1],       ce_chng_oi: cols[2],  ce_vol: cols[3],
+                ce_iv: cols[4],       ce_ltp: cols[5],       ce_chng: cols[6],
+                ce_bid_qty: cols[7],  ce_bid: cols[8],       ce_ask: cols[9],
+                ce_ask_qty: cols[10], strike: cols[11],
+                pe_bid_qty: cols[12], pe_bid: cols[13],      pe_ask: cols[14],
+                pe_ask_qty: cols[15], pe_chng: cols[16],     pe_ltp: cols[17],
+                pe_iv: cols[18],      pe_vol: cols[19],      pe_chng_oi: cols[20],
+                pe_oi: cols[21]
+            };
+        }).filter(Boolean);
+
+        console.log('[NSE Scraper] Extracted', extracted.length, 'rows around ATM');
+        return extracted;
+    }
+
+    function sendData() {
+        const payload = extractData();
+
+        if (payload.length === 0) {
+            console.log('[NSE Scraper] No data to send - skipping this cycle');
+            return;
+        }
+
+        console.log('[NSE Scraper] Sending', payload.length, 'rows to bridge...');
+
+        GM_xmlhttpRequest({
+            method: 'POST',
+            url: BRIDGE_URL,
+            headers: { 'Content-Type': 'application/json' },
+            data: JSON.stringify({
+                timestamp: new Date().toISOString(),
+                rowCount: payload.length,
+                data: payload
+            }),
+            onload: (res) => console.log('[NSE Scraper] SUCCESS -', res.responseText),
+            onerror: (err) => console.error('[NSE Scraper] FAILED to reach bridge:', err)
+        });
+    }
+
+    console.log('[NSE Scraper] Loaded. First send in 8s, then every 30s.');
+    setTimeout(sendData, 8000);
+    setInterval(sendData, 30000);
+})();`;
+
+    res.setHeader('Content-Type', 'text/plain');
+    res.send(script);
+});
+
 app.get('/ping', (req, res) => {
     res.json({ pong: true, time: new Date().toISOString() });
 });
