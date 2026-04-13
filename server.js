@@ -225,7 +225,7 @@ pre{background:#222;padding:10px;border-radius:4px;color:#0ff;}
 <script>
 function sendTest() {
     document.getElementById('result').textContent = 'Sending...';
-    fetch('http://localhost:8080/receive', {
+    fetch('/receive', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({test: true, timestamp: new Date().toISOString(), data: [{strike: 'TEST', ce_ltp: '100', pe_ltp: '100'}]})
