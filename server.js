@@ -33,7 +33,7 @@ app.get('/', (req, res) => {
 <body>
   <h1>NSE Bridge Server</h1>
   <div class="box">
-    <p><span class="label">Status:</span> <span style="color:#0f0">Running ✓</span></p>
+    <p><span class="label">Status:</span> <span style="color:#0f0">Running</span></p>
     <p><span class="label">Messages received:</span> ${receivedCount}</p>
     <p><span class="label">Last received:</span> ${lastReceivedAt || 'Nothing yet'}</p>
     <p><span class="label">Your base URL:</span> <span class="url">${baseUrl}</span></p>
@@ -42,230 +42,289 @@ app.get('/', (req, res) => {
     <p><b>Endpoints:</b></p>
     <p><a href="/ping">GET /ping</a> — Quick connectivity test</p>
     <p><a href="/health">GET /health</a> — Server health check</p>
-    <p><a href="/data">GET /data</a> — View last data received from Tampermonkey</p>
-    <p>POST /receive — Receive data from Tampermonkey script</p>
-    <p>POST /forward — Forward data to a Cloudflare Worker</p>
+    <p><a href="/data">GET /data</a> — View last received JSON data</p>
+    <p><a href="/debug">GET /debug</a> — Color-coded table of column values</p>
+    <p><a href="/script">GET /script</a> — Get the Tampermonkey script</p>
+    <p>POST /receive — Receive data from Tampermonkey</p>
   </div>
   <div class="box">
-    <p><b>Tampermonkey script header (add @connect):</b></p>
-    <pre>// @grant        GM_xmlhttpRequest
-// @connect      ${host}</pre>
-  </div>
-  <div class="box">
-    <p><b>Tampermonkey POST example (use this exact URL):</b></p>
-    <pre>GM_xmlhttpRequest({
-  method: "POST",
-  url: "${baseUrl}/receive",
-  headers: { "Content-Type": "application/json" },
-  data: JSON.stringify({ timestamp: new Date().toISOString(), data: payload }),
-  onload: (res) => console.log("Sent!", res.responseText),
-  onerror: (err) => console.error("Failed", err)
-});</pre>
-  </div>
-  <div class="box">
-    <p><b>Quick browser console test (paste on NSE page):</b></p>
-    <pre>fetch("${baseUrl}/receive", {
-  method: "POST",
-  headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ test: "hello", time: new Date().toISOString() })
-}).then(r => r.json()).then(console.log);</pre>
+    <p><b>Quick test (paste in browser console on NSE page):</b></p>
+    <pre>fetch('/receive', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({test:true,data:[{strike:'TEST'}]})}).then(r=>r.json()).then(console.log)</pre>
   </div>
 </body>
 </html>
   `);
 });
 
+// ── Tampermonkey script served here ─────────────────────────────────────────
 app.get('/script', (req, res) => {
-    const script = `// ==UserScript==
-// @name         NSE ATM Option Chain Scraper
-// @namespace    http://tampermonkey.net/
-// @version      2.0
-// @description  Extracts ATM option chain data and sends to local bridge server
-// @match        https://www.nseindia.com/option-chain*
-// @grant        GM_xmlhttpRequest
-// @connect      localhost
-// ==/UserScript==
+    const EXTERNAL = '17e69e8c-8d95-4610-b28e-839686c285b9-00-zyyza9ssmdzo.pike.replit.dev';
 
-(function() {
-    'use strict';
-
-    // localhost works because this script runs inside the Replit Firefox
-    const BRIDGE_URL = 'http://localhost:8080/receive';
-
-    function findTable() {
-        // Try multiple selectors NSE might use
-        return document.querySelector('#octable') ||
-               document.querySelector('table.oclist') ||
-               document.querySelector('.oc-table-wrap table') ||
-               document.querySelector('[class*="option-chain"] table') ||
-               null;
-    }
-
-    function extractData() {
-        const table = findTable();
-
-        if (!table) {
-            console.log('[NSE Scraper] Table not found yet. Selectors tried: #octable, table.oclist, .oc-table-wrap table');
-            return [];
-        }
-
-        const rows = Array.from(table.querySelectorAll('tbody tr'));
-        console.log('[NSE Scraper] Found table with', rows.length, 'rows');
-
-        if (rows.length === 0) {
-            console.log('[NSE Scraper] Table found but has no rows - market may be closed or data still loading');
-            return [];
-        }
-
-        // Find ATM row - try multiple approaches
-        let atmIndex = rows.findIndex(row =>
-            row.querySelector('.bg-yellow') ||
-            row.querySelector('[class*="atm"]') ||
-            row.classList.contains('bg-yellow') ||
-            row.classList.contains('atm-row') ||
-            row.style.background === 'yellow' ||
-            row.style.backgroundColor === 'yellow'
-        );
-
-        if (atmIndex === -1) {
-            console.log('[NSE Scraper] No ATM highlight found, using middle row as fallback');
-            atmIndex = Math.floor(rows.length / 2);
-        } else {
-            console.log('[NSE Scraper] ATM row found at index', atmIndex);
-        }
-
-        const start = Math.max(0, atmIndex - 5);
-        const end   = Math.min(rows.length, atmIndex + 6);
-        const targetRows = rows.slice(start, end);
-
-        const extracted = targetRows.map(row => {
-            const cols = Array.from(row.querySelectorAll('td')).map(td => td.innerText.trim().replace(/,/g, ''));
-            if (cols.length < 21) return null;
-            return {
-                ce_oi: cols[1],       ce_chng_oi: cols[2],  ce_vol: cols[3],
-                ce_iv: cols[4],       ce_ltp: cols[5],       ce_chng: cols[6],
-                ce_bid_qty: cols[7],  ce_bid: cols[8],       ce_ask: cols[9],
-                ce_ask_qty: cols[10], strike: cols[11],
-                pe_bid_qty: cols[12], pe_bid: cols[13],      pe_ask: cols[14],
-                pe_ask_qty: cols[15], pe_chng: cols[16],     pe_ltp: cols[17],
-                pe_iv: cols[18],      pe_vol: cols[19],      pe_chng_oi: cols[20],
-                pe_oi: cols[21]
-            };
-        }).filter(Boolean);
-
-        console.log('[NSE Scraper] Extracted', extracted.length, 'rows around ATM');
-        return extracted;
-    }
-
-    function sendData() {
-        const payload = extractData();
-
-        if (payload.length === 0) {
-            console.log('[NSE Scraper] No data to send - skipping this cycle');
-            return;
-        }
-
-        console.log('[NSE Scraper] Sending', payload.length, 'rows to bridge...');
-
-        GM_xmlhttpRequest({
-            method: 'POST',
-            url: BRIDGE_URL,
-            headers: { 'Content-Type': 'application/json' },
-            data: JSON.stringify({
-                timestamp: new Date().toISOString(),
-                rowCount: payload.length,
-                data: payload
-            }),
-            onload: (res) => console.log('[NSE Scraper] SUCCESS -', res.responseText),
-            onerror: (err) => console.error('[NSE Scraper] FAILED to reach bridge:', err)
-        });
-    }
-
-    console.log('[NSE Scraper] Loaded. First send in 8s, then every 30s.');
-    setTimeout(sendData, 8000);
-    setInterval(sendData, 30000);
-})();`;
+    const lines = [
+        '// ==UserScript==',
+        '// @name         NSE ATM Option Chain Scraper',
+        '// @namespace    http://tampermonkey.net/',
+        '// @version      2.3',
+        '// @description  Extracts ATM option chain data and sends to bridge server',
+        '// @match        https://www.nseindia.com/option-chain*',
+        '// @grant        GM_xmlhttpRequest',
+        '// @connect      localhost',
+        `// @connect      ${EXTERNAL}`,
+        '// ==/UserScript==',
+        '',
+        '(function() {',
+        "    'use strict';",
+        '',
+        '    // Try localhost first (Replit Firefox), then fall back to external URL',
+        '    var URLS = [',
+        "        'http://localhost:8080/receive',",
+        `        'https://${EXTERNAL}:8080/receive'`,
+        '    ];',
+        '',
+        '    function getCellText(td) {',
+        '        var span = td.querySelector("span");',
+        '        return (span ? span.innerText : td.innerText).trim().replace(/,/g, "");',
+        '    }',
+        '',
+        '    function findTable() {',
+        '        return document.querySelector("#octable") ||',
+        '               document.querySelector("table.oclist") ||',
+        '               document.querySelector(".oc-table-wrap table") ||',
+        '               null;',
+        '    }',
+        '',
+        '    function extractData() {',
+        '        var table = findTable();',
+        '        if (!table) {',
+        '            console.log("[NSE] Table not found yet");',
+        '            return null;',
+        '        }',
+        '',
+        '        // Filter out header/secondary rows',
+        '        var rows = Array.from(table.querySelectorAll("tbody tr")).filter(function(r) {',
+        '            return !r.classList.contains("secondary_row") && r.querySelectorAll("td").length > 10;',
+        '        });',
+        '        console.log("[NSE] Valid rows found:", rows.length);',
+        '        if (rows.length === 0) return null;',
+        '',
+        '        // Detect ATM: yellow background on any cell in the row',
+        '        var atmIndex = rows.findIndex(function(row) {',
+        '            return Array.from(row.querySelectorAll("td")).some(function(td) {',
+        '                var bg = window.getComputedStyle(td).backgroundColor;',
+        '                return td.classList.contains("bg-yellow") ||',
+        '                       td.classList.contains("atm") ||',
+        '                       bg === "rgb(255, 255, 0)" ||',
+        '                       bg === "rgb(255, 255, 153)" ||',
+        '                       bg.includes("255, 255");',
+        '            });',
+        '        });',
+        '',
+        '        if (atmIndex === -1) {',
+        '            console.log("[NSE] No yellow ATM row found, using middle");',
+        '            atmIndex = Math.floor(rows.length / 2);',
+        '        } else {',
+        '            console.log("[NSE] ATM at row index", atmIndex);',
+        '        }',
+        '',
+        '        var start = Math.max(0, atmIndex - 5);',
+        '        var end   = Math.min(rows.length, atmIndex + 6);',
+        '        var slice = rows.slice(start, end);',
+        '',
+        '        // Log the raw ATM row columns for debugging',
+        '        var atmCols = Array.from(slice[Math.min(5, slice.length - 1)].querySelectorAll("td")).map(getCellText);',
+        '        console.log("[NSE] ATM row raw cols (" + atmCols.length + "):", atmCols.join(" | "));',
+        '',
+        '        var extracted = slice.map(function(row, idx) {',
+        '            var c = Array.from(row.querySelectorAll("td")).map(getCellText);',
+        '            if (c.length < 21) {',
+        '                console.log("[NSE] Row " + idx + " skipped, only " + c.length + " cols");',
+        '                return null;',
+        '            }',
+        '            return {',
+        '                ce_oi:      c[1],  ce_chng_oi: c[2],  ce_vol:     c[3],',
+        '                ce_iv:      c[4],  ce_ltp:     c[5],  ce_chng:    c[6],',
+        '                ce_bid_qty: c[7],  ce_bid:     c[8],  ce_ask:     c[9],',
+        '                ce_ask_qty: c[10], strike:     c[11],',
+        '                pe_bid_qty: c[12], pe_bid:     c[13], pe_ask:     c[14],',
+        '                pe_ask_qty: c[15], pe_chng:    c[16], pe_ltp:     c[17],',
+        '                pe_iv:      c[18], pe_vol:     c[19], pe_chng_oi: c[20],',
+        '                pe_oi:      c[21]',
+        '            };',
+        '        }).filter(Boolean);',
+        '',
+        '        return {',
+        '            timestamp:     new Date().toISOString(),',
+        '            atm_index:     atmIndex,',
+        '            total_rows:    rows.length,',
+        '            raw_atm_cols:  atmCols,',
+        '            data:          extracted',
+        '        };',
+        '    }',
+        '',
+        '    function postTo(urls, body, idx) {',
+        '        idx = idx || 0;',
+        '        if (idx >= urls.length) {',
+        '            console.error("[NSE] All URLs failed. Body was:", body.substring(0, 100));',
+        '            return;',
+        '        }',
+        '        GM_xmlhttpRequest({',
+        '            method:  "POST",',
+        '            url:     urls[idx],',
+        '            headers: { "Content-Type": "application/json" },',
+        '            data:    body,',
+        '            onload:  function(res) { console.log("[NSE] Sent to", urls[idx], "->", res.responseText); },',
+        '            onerror: function()    { console.warn("[NSE] Failed:", urls[idx], "- trying next"); postTo(urls, body, idx + 1); }',
+        '        });',
+        '    }',
+        '',
+        '    function sendData() {',
+        '        var payload = extractData();',
+        '        if (!payload || payload.data.length === 0) {',
+        '            console.log("[NSE] Nothing to send this cycle");',
+        '            return;',
+        '        }',
+        '        console.log("[NSE] Sending", payload.data.length, "rows...");',
+        '        postTo(URLS, JSON.stringify(payload));',
+        '    }',
+        '',
+        '    console.log("[NSE Scraper] v2.3 loaded. First run in 8s, then every 30s.");',
+        '    setTimeout(sendData, 8000);',
+        '    setInterval(sendData, 30000);',
+        '})();'
+    ];
 
     res.setHeader('Content-Type', 'text/plain');
-    res.send(script);
+    res.send(lines.join('\n'));
 });
 
+// ── Standard endpoints ───────────────────────────────────────────────────────
 app.get('/ping', (req, res) => {
     res.json({ pong: true, time: new Date().toISOString() });
 });
 
 app.get('/health', (req, res) => {
-    res.json({
-        status: 'ok',
-        message: 'Bridge server is running',
-        receivedCount,
-        lastReceivedAt,
-    });
+    res.json({ status: 'ok', receivedCount, lastReceivedAt });
 });
 
 app.get('/data', (req, res) => {
     if (!lastReceivedData) {
-        return res.json({ message: 'No data received yet. Send data from your Tampermonkey script to POST /receive.' });
+        return res.json({ message: 'No data received yet.' });
     }
     res.json({ receivedAt: lastReceivedAt, count: receivedCount, data: lastReceivedData });
 });
 
-app.get('/receive', (req, res) => {
-    res.send(`
-<!DOCTYPE html><html><head><title>Receive Endpoint</title>
-<style>body{font-family:monospace;background:#111;color:#0f0;padding:30px;}
-button{background:#0f0;color:#000;border:none;padding:10px 20px;font-size:16px;cursor:pointer;border-radius:4px;margin:5px;}
-pre{background:#222;padding:10px;border-radius:4px;color:#0ff;}
+// ── Debug: color-coded table of all column values ───────────────────────────
+app.get('/debug', (req, res) => {
+    if (!lastReceivedData) {
+        return res.send('<html><body style="background:#111;color:#0f0;font-family:monospace;padding:30px"><h2>No data received yet</h2><p><a href="/receive" style="color:#0ff">Go to /receive to test</a></p></body></html>');
+    }
+
+    const d = lastReceivedData;
+    const rows = (d.data || []);
+    const atm  = d.raw_atm_cols || [];
+
+    const rowsHtml = rows.map((r, i) => `
+        <tr>
+            <td>${i}</td>
+            <td>${r.ce_oi}</td><td>${r.ce_chng_oi}</td><td>${r.ce_vol}</td>
+            <td>${r.ce_iv}</td><td>${r.ce_ltp}</td><td>${r.ce_chng}</td>
+            <td>${r.ce_bid_qty}</td><td>${r.ce_bid}</td>
+            <td>${r.ce_ask}</td><td>${r.ce_ask_qty}</td>
+            <td class="strike">${r.strike}</td>
+            <td>${r.pe_bid_qty}</td><td>${r.pe_bid}</td>
+            <td>${r.pe_ask}</td><td>${r.pe_ask_qty}</td>
+            <td>${r.pe_chng}</td><td>${r.pe_ltp}</td>
+            <td>${r.pe_iv}</td><td>${r.pe_vol}</td>
+            <td>${r.pe_chng_oi}</td><td>${r.pe_oi}</td>
+        </tr>`).join('');
+
+    const atmHtml = atm.length
+        ? atm.map((v, i) => `<tr><td style="color:#888">${i}</td><td style="color:#ff0">${v}</td></tr>`).join('')
+        : '<tr><td colspan="2">No raw_atm_cols in this payload (update script to v2.3)</td></tr>';
+
+    res.send(`<!DOCTYPE html><html><head><title>NSE Debug</title>
+<style>
+  body{font-family:monospace;background:#111;color:#0f0;padding:20px}
+  table{border-collapse:collapse;font-size:12px}
+  th{background:#0a0;color:#000;padding:3px 6px}
+  td{border:1px solid #333;padding:2px 5px;color:#0ff}
+  .strike{background:#332200;color:#ff0;font-weight:bold}
+  h2{color:#0ff}h3{color:#aaa}
 </style></head><body>
-<h2>✓ Bridge server is reachable from Firefox!</h2>
-<p>The <code>/receive</code> endpoint accepts POST requests only. Use the buttons below to test:</p>
-<button onclick="sendTest()">Send Test POST Now</button>
+<h2>Debug View — Msg #${receivedCount} at ${lastReceivedAt}</h2>
+<p>ATM index: <b style="color:#ff0">${d.atm_index ?? 'n/a'}</b> &nbsp;|&nbsp;
+   Total rows: <b>${d.total_rows ?? 'n/a'}</b> &nbsp;|&nbsp;
+   Rows sent: <b>${rows.length}</b></p>
+
+<h3>Mapped columns</h3>
+<table>
+  <tr>
+    <th>#</th>
+    <th>CE OI</th><th>CE chgOI</th><th>CE Vol</th>
+    <th>CE IV</th><th>CE LTP</th><th>CE Chg</th>
+    <th>CE BidQ</th><th>CE Bid</th><th>CE Ask</th><th>CE AskQ</th>
+    <th class="strike">STRIKE</th>
+    <th>PE BidQ</th><th>PE Bid</th><th>PE Ask</th><th>PE AskQ</th>
+    <th>PE Chg</th><th>PE LTP</th><th>PE IV</th><th>PE Vol</th>
+    <th>PE chgOI</th><th>PE OI</th>
+  </tr>
+  ${rowsHtml}
+</table>
+
+<h3>Raw ATM row columns (index → value)</h3>
+<table><tr><th>Index</th><th>Raw value</th></tr>${atmHtml}</table>
+
+</body></html>`);
+});
+
+// ── Receive endpoint ─────────────────────────────────────────────────────────
+app.get('/receive', (req, res) => {
+    res.send(`<!DOCTYPE html><html><head><title>Receive Endpoint</title>
+<style>body{font-family:monospace;background:#111;color:#0f0;padding:30px}
+button{background:#0f0;color:#000;border:none;padding:10px 20px;font-size:16px;cursor:pointer;border-radius:4px;margin:5px}
+pre{background:#222;padding:10px;border-radius:4px;color:#0ff}</style></head><body>
+<h2>Bridge server is reachable!</h2>
+<button onclick="sendTest()">Send Test POST</button>
 <button onclick="location.href='/data'">View /data</button>
-<pre id="result">Click the button to test...</pre>
+<button onclick="location.href='/debug'">View /debug</button>
+<pre id="r">Click button to test...</pre>
 <script>
 function sendTest() {
-    document.getElementById('result').textContent = 'Sending...';
+    document.getElementById('r').textContent = 'Sending...';
     fetch('/receive', {
-        method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({test: true, timestamp: new Date().toISOString(), data: [{strike: 'TEST', ce_ltp: '100', pe_ltp: '100'}]})
-    }).then(r => r.json()).then(d => {
-        document.getElementById('result').textContent = 'SUCCESS: ' + JSON.stringify(d);
-    }).catch(e => {
-        document.getElementById('result').textContent = 'ERROR: ' + e.message;
-    });
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({test:true,timestamp:new Date().toISOString(),data:[{strike:'TEST',ce_ltp:'100',pe_ltp:'100'}]})
+    }).then(r=>r.json()).then(d=>{
+        document.getElementById('r').textContent='SUCCESS: '+JSON.stringify(d);
+    }).catch(e=>{document.getElementById('r').textContent='ERROR: '+e.message;});
 }
-</script>
-</body></html>
-  `);
+</script></body></html>`);
 });
 
 app.post('/receive', (req, res) => {
     lastReceivedData = req.body;
     lastReceivedAt = new Date().toISOString();
     receivedCount++;
-    console.log(`[${lastReceivedAt}] Data received (#${receivedCount})`);
-    res.json({ success: true, receivedAt: lastReceivedAt });
+    console.log(`[${lastReceivedAt}] Data received (#${receivedCount}) rows=${(req.body.data||[]).length}`);
+    res.json({ success: true, receivedAt: lastReceivedAt, count: receivedCount });
 });
 
+// ── Forward to Cloudflare Worker ─────────────────────────────────────────────
 app.post('/forward', async (req, res) => {
     const { cloudflareUrl, data } = req.body;
-
     if (!cloudflareUrl || !data) {
         return res.status(400).json({ error: 'cloudflareUrl and data are required' });
     }
-
     try {
         const response = await fetch(cloudflareUrl, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(data),
         });
-
         const result = await response.text();
         res.status(response.status).json({ success: true, response: result });
     } catch (err) {
-        res.status(500).json({ error: 'Failed to forward to Cloudflare Worker', details: err.message });
+        res.status(500).json({ error: 'Failed to forward', details: err.message });
     }
 });
 

@@ -1,0 +1,78 @@
+// ==UserScript==
+// @name         NSE ATM Scraper - Full Column Fix
+// @namespace    http://tampermonkey.net/
+// @version      2.1
+// @match        https://www.nseindia.com/option-chain*
+// @grant        GM_xmlhttpRequest
+// @connect      localhost
+// ==/UserScript==
+
+(function() {
+    'use strict';
+
+    const BRIDGE_URL = 'http://localhost:8080/receive';
+
+    function extractData() {
+        // Target the specific table rows
+        const rows = Array.from(document.querySelectorAll('#octable tbody tr:not(.secondary_row)'));
+        
+        if (rows.length === 0) return [];
+
+        // Find ATM by checking for the 'bg-yellow' class on the Strike Price cell (Column 11)
+        let atmIndex = rows.findIndex(row => {
+            const cells = row.querySelectorAll('td');
+            return cells[11] && (cells[11].classList.contains('bg-yellow') || cells[11].style.backgroundColor.includes('yellow'));
+        });
+
+        // Fallback to middle if class isn't detected
+        if (atmIndex === -1) atmIndex = Math.floor(rows.length / 2);
+
+        const start = Math.max(0, atmIndex - 5);
+        const end = Math.min(rows.length, atmIndex + 6);
+        const targetRows = rows.slice(start, end);
+
+        return targetRows.map(row => {
+            const cols = Array.from(row.querySelectorAll('td')).map(td => {
+                // Get the nested span text if it exists, otherwise get td text
+                const val = td.querySelector('span') ? td.querySelector('span').innerText : td.innerText;
+                return val.trim().replace(/,/g, '');
+            });
+
+            if (cols.length < 21) return null;
+
+            return {
+                ce_oi: cols[1] || "0",       ce_chng_oi: cols[2] || "0",  ce_vol: cols[3] || "0",
+                ce_iv: cols[4] || "0",       ce_ltp: cols[5] || "0",      ce_chng: cols[6] || "0",
+                ce_bid_qty: cols[7] || "0",  ce_bid: cols[8] || "0",      ce_ask: cols[9] || "0",
+                ce_ask_qty: cols[10] || "0", strike: cols[11] || "0",
+                pe_bid_qty: cols[12] || "0", pe_bid: cols[13] || "0",     pe_ask: cols[14] || "0",
+                pe_ask_qty: cols[15] || "0", pe_chng: cols[16] || "0",    pe_ltp: cols[17] || "0",
+                pe_iv: cols[18] || "0",      pe_vol: cols[19] || "0",     pe_chng_oi: cols[20] || "0",
+                pe_oi: cols[21] || "0"
+            };
+        }).filter(Boolean);
+    }
+
+    function sendData() {
+        const payload = extractData();
+        if (payload.length === 0 || payload[0].strike === "0") {
+            console.log('[NSE] Data not ready or Strike is 0. Retrying...');
+            return;
+        }
+
+        GM_xmlhttpRequest({
+            method: 'POST',
+            url: BRIDGE_URL,
+            headers: { 'Content-Type': 'application/json' },
+            data: JSON.stringify({
+                timestamp: new Date().toISOString(),
+                data: payload
+            }),
+            onload: (res) => console.log('[NSE] Bridge Updated with ATM Data'),
+            onerror: (err) => console.error('[NSE] Error:', err)
+        });
+    }
+
+    setInterval(sendData, 30000);
+    setTimeout(sendData, 5000);
+})();
