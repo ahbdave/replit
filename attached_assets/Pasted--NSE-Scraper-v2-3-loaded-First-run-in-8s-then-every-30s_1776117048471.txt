@@ -1,0 +1,61 @@
+[NSE Scraper] v2.3 loaded. First run in 8s, then every 30s. NSE-ATM-Option-Chain-Scraper.user.js:128:13
+Nifty header Websocket is connected... header-nifty.js:116:15
+Failed to create WebGL context: WebGL creation failed: * WebglAllowWindowsNativeGl:false restricts context creation on this system. () * Exhausted GL driver options. (FEATURE_FAILURE_WEBGL_EXHAUSTED_DRIVERS) E-Pl1bK0UB:1:27415
+Failed to create WebGL context: WebGL creation failed: * WebglAllowWindowsNativeGl:false restricts context creation on this system. () * Exhausted GL driver options. (FEATURE_FAILURE_WEBGL_EXHAUSTED_DRIVERS) E-Pl1bK0UB:1:518398
+Content-Security-Policy: The page’s settings blocked the loading of a resource at blob:https://www.nseindia.com/8ade2959-bd2d-457b-8a55-43cdc0c4c5b6 (“script-src”). option-chain
+[NSE] Table not found yet NSE-ATM-Option-Chain-Scraper.user.js:37:21
+[NSE] Nothing to send this cycle NSE-ATM-Option-Chain-Scraper.user.js:121:21
+[NSE] Table not found yet NSE-ATM-Option-Chain-Scraper.user.js:37:21
+[NSE] Nothing to send this cycle NSE-ATM-Option-Chain-Scraper.user.js:121:21
+Nifty Header WebSocket connection closed. header-nifty.js:15:15
+The resource at “https://www.nseindia.com/assets/webfonts/poppins/Poppins-Regular.woff2” preloaded with link preload was not used within a few seconds. Make sure all attributes of the preload tag are set correctly. option-chain
+The resource at “https://www.nseindia.com/assets/webfonts/poppins/Poppins-Medium.woff2” preloaded with link preload was not used within a few seconds. Make sure all attributes of the preload tag are set correctly. option-chain
+The resource at “https://www.nseindia.com/assets/webfonts/poppins/Poppins-Italic.woff2” preloaded with link preload was not used within a few seconds. Make sure all attributes of the preload tag are set correctly. option-chain
+The resource at “https://www.nseindia.com/assets/webfonts/poppins/Poppins-Light.woff2” preloaded with link preload was not used within a few seconds. Make sure all attributes of the preload tag are set correctly. option-chain
+The resource at “https://www.nseindia.com/assets/webfonts/poppins/Poppins-SemiBold.woff2” preloaded with link preload was not used within a few seconds. Make sure all attributes of the preload tag are set correctly. option-chain
+The resource at “https://www.nseindia.com/assets/webfonts/fa-brands-400.woff2” preloaded with link preload was not used within a few seconds. Make sure all attributes of the preload tag are set correctly. option-chain
+The resource at “https://www.nseindia.com/assets/webfonts/fa-solid-900.woff2” preloaded with link preload was not used within a few seconds. Make sure all attributes of the preload tag are set correctly. option-chain
+[NSE] Table not found yet NSE-ATM-Option-Chain-Scraper.user.js:37:21
+[NSE] Nothing to send this cycle NSE-ATM-Option-Chain-Scraper.user.js:121:21
+[NSE] Table not found yet NSE-ATM-Option-Chain-Scraper.user.js:37:21
+[NSE] Nothing to send this cycle NSE-ATM-Option-Chain-Scraper.user.js:121:21
+[NSE] Table not found yet NSE-ATM-Option-Chain-Scraper.user.js:37:21
+[NSE] Nothing to send this cycle NSE-ATM-Option-Chain-Scraper.user.js:121:21
+Possible Unhandled Promise Rejection: TypeError: respJSON.giftnifty.PERCHANGE.trim is not a function
+    autoUpdateMarket https://www.nseindia.com/dist/js/static/public/assets/js/common.js?v=08042026:3246
+    handle https://www.nseindia.com/dist/js/blinkui/src/blinkui.js?v=08042026:53
+    setTimeout handler*_Promise._immediateFn< https://www.nseindia.com/dist/js/blinkui/src/blinkui.js?v=08042026:272
+    handle https://www.nseindia.com/dist/js/blinkui/src/blinkui.js?v=08042026:45
+    finale https://www.nseindia.com/dist/js/blinkui/src/blinkui.js?v=08042026:102
+    resolve https://www.nseindia.com/dist/js/blinkui/src/blinkui.js?v=08042026:80
+    doResolve https://www.nseindia.com/dist/js/blinkui/src/blinkui.js?v=08042026:127
+    onreadystatechange https://www.nseindia.com/dist/js/blinkui/src/blinkui.js?v=08042026:430
+    get https://www.nseindia.com/dist/js/blinkui/src/blinkui.js?v=08042026:428
+    doResolve https://www.nseindia.com/dist/js/blinkui/src/blinkui.js?v=08042026:124
+    _Promise https://www.nseindia.com/dist/js/blinkui/src/blinkui.js?v=08042026:33
+    get https://www.nseindia.com/dist/js/blinkui/src/blinkui.js?v=08042026:426
+    autoUpdateMarket https://www.nseindia.com/dist/js/static/public/assets/js/common.js?v=08042026:3190
+    setTimeout handler*updateMarketStatus https://www.nseindia.com/dist/js/static/public/assets/js/common.js?v=08042026:3189
+    <anonymous> https://www.nseindia.com/dist/js/static/public/assets/js/common.js?v=08042026:1553
+    fire https://www.nseindia.com/dist/js/blinkui/src/blinkui.js?v=08042026:340
+    onload https://www.nseindia.com/dist/js/blinkui/src/blinkui.js?v=08042026:1321
+    EventHandlerNonNull* https://www.nseindia.com/dist/js/blinkui/src/blinkui.js?v=08042026:1320
+blinkui.js:277:21
+[NSE] Table not found yet NSE-ATM-Option-Chain-Scraper.user.js:37:21
+[NSE] Nothing to send this cycle NSE-ATM-Option-Chain-Scraper.user.js:121:21
+[NSE] Table not found yet NSE-ATM-Option-Chain-Scraper.user.js:37:21
+[NSE] Nothing to send this cycle NSE-ATM-Option-Chain-Scraper.user.js:121:21
+[NSE] Table not found yet NSE-ATM-Option-Chain-Scraper.user.js:37:21
+[NSE] Nothing to send this cycle NSE-ATM-Option-Chain-Scraper.user.js:121:21
+[NSE] Table not found yet NSE-ATM-Option-Chain-Scraper.user.js:37:21
+[NSE] Nothing to send this cycle NSE-ATM-Option-Chain-Scraper.user.js:121:21
+[NSE] Table not found yet NSE-ATM-Option-Chain-Scraper.user.js:37:21
+[NSE] Nothing to send this cycle NSE-ATM-Option-Chain-Scraper.user.js:121:21
+[NSE] Table not found yet NSE-ATM-Option-Chain-Scraper.user.js:37:21
+[NSE] Nothing to send this cycle NSE-ATM-Option-Chain-Scraper.user.js:121:21
+[NSE] Table not found yet NSE-ATM-Option-Chain-Scraper.user.js:37:21
+[NSE] Nothing to send this cycle NSE-ATM-Option-Chain-Scraper.user.js:121:21
+[NSE] Table not found yet NSE-ATM-Option-Chain-Scraper.user.js:37:21
+[NSE] Nothing to send this cycle NSE-ATM-Option-Chain-Scraper.user.js:121:21
+[NSE] Table not found yet NSE-ATM-Option-Chain-Scraper.user.js:37:21
+[NSE] Nothing to send this cycle
