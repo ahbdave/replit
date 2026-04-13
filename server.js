@@ -210,6 +210,36 @@ app.get('/data', (req, res) => {
     res.json({ receivedAt: lastReceivedAt, count: receivedCount, data: lastReceivedData });
 });
 
+app.get('/receive', (req, res) => {
+    res.send(`
+<!DOCTYPE html><html><head><title>Receive Endpoint</title>
+<style>body{font-family:monospace;background:#111;color:#0f0;padding:30px;}
+button{background:#0f0;color:#000;border:none;padding:10px 20px;font-size:16px;cursor:pointer;border-radius:4px;margin:5px;}
+pre{background:#222;padding:10px;border-radius:4px;color:#0ff;}
+</style></head><body>
+<h2>✓ Bridge server is reachable from Firefox!</h2>
+<p>The <code>/receive</code> endpoint accepts POST requests only. Use the buttons below to test:</p>
+<button onclick="sendTest()">Send Test POST Now</button>
+<button onclick="location.href='/data'">View /data</button>
+<pre id="result">Click the button to test...</pre>
+<script>
+function sendTest() {
+    document.getElementById('result').textContent = 'Sending...';
+    fetch('http://localhost:8080/receive', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({test: true, timestamp: new Date().toISOString(), data: [{strike: 'TEST', ce_ltp: '100', pe_ltp: '100'}]})
+    }).then(r => r.json()).then(d => {
+        document.getElementById('result').textContent = 'SUCCESS: ' + JSON.stringify(d);
+    }).catch(e => {
+        document.getElementById('result').textContent = 'ERROR: ' + e.message;
+    });
+}
+</script>
+</body></html>
+  `);
+});
+
 app.post('/receive', (req, res) => {
     lastReceivedData = req.body;
     lastReceivedAt = new Date().toISOString();
